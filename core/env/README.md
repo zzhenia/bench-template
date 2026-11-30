@@ -5,7 +5,7 @@ needs from that app and an `env.json` naming the file they merge into.
 
 | Folder | Merges into |
 |--------|-------------|
-| `cursor/` | Cursor's user `settings.json` |
+| `cursor/` | Cursor's user `settings.json` and `keybindings.json` |
 | `warp/` | `~/.warp/settings.toml`, `~/.warp/keybindings.yaml` |
 | `claude/` | `~/.claude/settings.json` (Claude Code, in any terminal) |
 

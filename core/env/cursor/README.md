@@ -13,6 +13,7 @@ Nothing here duplicates it.
 | File | What it is |
 |------|------------|
 | `settings.json` | Cursor settings the bench needs, merged into Cursor's user `settings.json` by `core/env/apply.py` |
+| `keybindings.json` | Terminal keys merged into Cursor's `keybindings.json` (one entry per key + when): Shift+Enter = new line, Shift+Delete = clear the current line (⌃U). Warp gets Shift+Delete from Hammerspoon (`config/hammerspoon/init.lua`) |
 | `core/shell/cw` | Executable — opens a project in a Cursor window rooted at that folder. Symlink into `~/.local/bin/` |
 | `core/shell/sync-projects.sh` | Writes `.vscode/tasks.json` (Claude on window open) into each project in `config/projects.tsv`. Idempotent; re-run after editing that file |
 

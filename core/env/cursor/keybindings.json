@@ -1,0 +1,15 @@
+// Merged into Cursor's keybindings.json by core/env/apply.py (one entry per key + when).
+[
+    {
+        "key": "shift+enter",
+        "command": "workbench.action.terminal.sendSequence",
+        "args": { "text": "\u001b\r" },
+        "when": "terminalFocus"
+    },
+    {
+        "key": "shift+backspace",
+        "command": "workbench.action.terminal.sendSequence",
+        "args": { "text": "\u0015" },
+        "when": "terminalFocus"
+    }
+]

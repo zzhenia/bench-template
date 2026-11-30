@@ -286,13 +286,52 @@ class YamlFlat:
         self.text = "\n".join(lines) + "\n"
 
 
-FORMATS = {"jsonc": JsoncTop, "json": JsonDeep, "toml": TomlLines, "yaml": YamlFlat}
+# ---------- JSON list of keybindings (Cursor's keybindings.json) ----------
+
+def strip_line_comments(text: str) -> str:
+    return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("//"))
+
+
+class KeyList:
+    """One entry per key + when; the bench's entry for a key replaces the user's."""
+    def __init__(self, path: Path):
+        t = strip_line_comments(path.read_text()) if path.exists() else ""
+        self.items = json.loads(t) if t.strip() else []
+
+    @staticmethod
+    def _id(e):
+        return f"{e.get('key', '')}\0{e.get('when', '')}"
+
+    def current(self):
+        return {self._id(e): e for e in self.items}
+
+    def leaves(self, frag):
+        return {self._id(e): e for e in frag}
+
+    def get(self, cur, key):
+        return cur.get(key, MISSING)
+
+    def set(self, key, value):
+        for i, e in enumerate(self.items):
+            if self._id(e) == key:
+                self.items[i] = value
+                return
+        self.items.append(value)
+
+    @property
+    def text(self):
+        return json.dumps(self.items, indent=4, ensure_ascii=False) + "\n"
+
+
+FORMATS = {"jsonc": JsoncTop, "json": JsonDeep, "toml": TomlLines, "yaml": YamlFlat, "keylist": KeyList}
 
 
 def load_frag(fmt, path: Path):
     text = subst(path.read_text())
     if fmt in ("jsonc", "json"):
         return json.loads(text)
+    if fmt == "keylist":
+        return json.loads(strip_line_comments(text))
     if fmt == "toml":
         return toml_frag(text)
     return YamlFlat(path)._map(text)
