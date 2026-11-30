@@ -4,6 +4,7 @@
   catchup.py list               numbered convos whose notes changed since the last run
   catchup.py open <briefs-dir>  one Cursor tab per <slug>.md brief (first line "title: ..."),
                                 then records this run as the last one
+  catchup.py branch DIR         open briefs without recording a catchup run (/branch)
   catchup.py mark               record a run without opening anything
 
 Each tab is opened with Ctrl+Shift+` in Cursor, so Cursor needs Accessibility permission and
@@ -95,7 +96,7 @@ def open_tab():
     return r.stderr.strip() or None
 
 
-def cmd_open(briefs, ai):
+def cmd_open(briefs, ai, record=True):
     files = sorted(Path(briefs).glob("*.md"))
     if not files:
         sys.exit(f"no briefs in {briefs}")
@@ -124,7 +125,8 @@ def cmd_open(briefs, ai):
         time.sleep(2)
     for line in failed:
         print(f"FAILED  {line}")
-    mark()
+    if record:
+        mark()
     sys.exit(1 if failed else 0)
 
 
@@ -135,6 +137,8 @@ if __name__ == "__main__":
         cmd_list()
     elif args[:1] == ["open"] and len(args) == 2:
         cmd_open(args[1], ai)
+    elif args[:1] == ["branch"] and len(args) == 2:
+        cmd_open(args[1], ai, record=False)
     elif args[:1] == ["mark"]:
         mark()
     else:

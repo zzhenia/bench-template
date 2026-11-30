@@ -27,3 +27,5 @@ Catch up at the start of a session (or press `c` in the new-tab picker): list th
 - A queue entry whose second line is `resume` reopens a closed session instead of starting a new one: line 1 the tab title, line 3 the session id.
 - Keep Cursor in front while tabs open: about 3 s per tab.
 - First run, or no `state/catchup/state.json`: the list covers the last 24 h.
+
+- `/branch <issue>` uses the same opener: `catchup.py branch <dir>` opens the brief without recording a catchup run.
