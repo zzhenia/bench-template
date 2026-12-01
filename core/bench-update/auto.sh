@@ -31,8 +31,11 @@ if [ $rc = 0 ]; then
   rm -f "$PR_FILE"
   if echo "$out" | grep -q '^Applied'; then
     git push -q origin main 2>/dev/null || say "Bench update applied in $NAME but the push failed; run /push."
-    echo "$out" | grep -q '^RUN_SETUP' && say "Bench update in $NAME changed setup.sh or a schedule: run \`bash setup.sh\` there."
+    echo "$out" | grep -q '^RUN_SETUP' && say "Bench update in $NAME changed setup.sh: run \`bash setup.sh\` there."
   fi
+  n="$(git rev-parse --git-dir)/bench-notices/schedules"
+  [ -f "$n" ] && say "$(cat "$n")"
+
   conf=$(echo "$out" | sed -n 's/^ENV: CONFLICT //p')
   [ -n "$conf" ] && say "Bench settings in $NAME need an answer (bench value or yours). Type /update in a session there.
 $conf"

@@ -16,9 +16,20 @@ base=$(find_base) || { echo "Could not tell which template version this bench st
 up=$(git rev-parse "$UP_REF")
 # Bench layout (core/bench-update/shape.sh): old skill copies out, master-instructions.md in.
 shape() { [ -f core/bench-update/shape.sh ] && bash core/bench-update/shape.sh; }
+# Scheduled jobs (core/bin/install-schedules.sh): every core job not installed,
+# not loaded or outdated is installed on every run, update or not. The nightly
+# run leaves out auto-push, the job it runs inside (reloading it would stop the
+# run); check-schedules.sh shows it at session start, and /update installs it.
+install_jobs() {
+  [ "$(uname)" = Darwin ] || return 0
+  local jobs; jobs=$(bash core/bin/install-schedules.sh --missing --core)
+  [ $AUTO = 1 ] && jobs=$(echo "$jobs" | grep -vx auto-push)
+  [ -n "$jobs" ] && bash core/bin/install-schedules.sh $jobs 2>&1 | sed 's/^/SCHEDULES: /'
+  bash core/bin/check-schedules.sh
+}
 if [ "$(pending_count "$base")" -eq 0 ]; then
   out=$(shape); [ -n "$out" ] && echo "$out" && git commit -q -m "bench shape: one home per skill" -m "$out"
-  echo "Already up to date."; apply_env; exit 0
+  echo "Already up to date."; apply_env; install_jobs; exit 0
 fi
 if [ $AUTO = 1 ]; then
   busy=$(comm -12 <(git diff --name-only "$base" "$up" -- "${PATHS[@]}" "${KEEP[@]}" | sort) \
@@ -42,6 +53,7 @@ fi
 git commit -q -m "bench update from template ${up:0:7}" -m "$log"
 [ -n "$shaped" ] && echo "$shaped"
 echo "Applied $(git rev-list --count "$base..$up" -- "${PATHS[@]}" "${KEEP[@]}") change(s):"; echo "$log"
-git diff --name-only HEAD~1 | grep -qE '^(setup\.sh|(core|tools)/.*\.plist)$' && echo "RUN_SETUP: setup.sh or a schedule changed; run bash setup.sh"
+git diff --name-only HEAD~1 | grep -qx 'setup.sh' && echo "RUN_SETUP: setup.sh changed; run bash setup.sh"
 apply_env
+install_jobs
 exit 0

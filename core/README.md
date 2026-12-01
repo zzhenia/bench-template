@@ -12,7 +12,8 @@ published to the bench template, and benches take it with `/update`.
 - `bench-update/` — the daily update check and `/update`.
 - `bin/` — `link-skills.sh`, `scan-personal.sh` (blocks publishing when core
   holds a personal detail), `notices.sh` (shows notices from unattended jobs at
-  session start).
+  session start, after `check-schedules.sh` notes any core scheduled job that
+  is not running).
 
 Rules for anything in `core/`:
 
