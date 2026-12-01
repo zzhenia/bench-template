@@ -67,20 +67,15 @@ def _raw_config() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Benches. Sessions of this bench, and of any `other_benches` in the config
-# (benches that share this watcher), are noted; a note goes to whichever bench
-# holds the convo folder, and is paid for by the login of the session's bench.
+# Benches. Each bench runs its own watcher and notes only its own sessions,
+# into its own convos/. There is no cross-bench noting (`other_benches` is
+# ignored); a second bench on the Mac installs its own auto-note job.
 # ---------------------------------------------------------------------------
 
 
 def benches() -> list[Path]:
-    """This bench first, then every other configured bench checked out here."""
-    out = [BENCH_ROOT]
-    for raw in _raw_config().get("other_benches", []):
-        b = Path(raw).expanduser()
-        if (b / "convos").is_dir() and b.resolve() != BENCH_ROOT:
-            out.append(b)
-    return out
+    """Only this bench: every bench notes its own sessions."""
+    return [BENCH_ROOT]
 
 
 def login_of(bench: Path) -> Path | None:

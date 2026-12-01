@@ -10,9 +10,10 @@ A launchd job (template `schedule.plist`, installed by
 `core/bin/install-schedules.sh` as `com.bench.<bench-slug>.auto-note`) runs
 `auto_note.py` **every 5 minutes** (macOS only). Each sweep:
 
-1. Reads the transcripts of this bench (and of any `other_benches`) in
+1. Reads the transcripts of this bench only (every bench runs its own job and
+   notes into its own `convos/`) in
    `<login>/projects/<bench path with non-alphanumerics as ->/`, for the default
-   login `~/.claude`, each bench's own login (`.claude-login`) and
+   login `~/.claude`, the bench's own login (`.claude-login`) and
    `$CLAUDE_CONFIG_DIR`; last `lookback_hours` only.
 2. **Auto-note.** A session with at least one user message whose last real turn
    is older than its idle threshold gets a note: the model writes the text, the
@@ -78,7 +79,6 @@ All keys are optional.
 | `autoclose.shell_idle_minutes` | 240 | close idle plain-shell tabs after this long |
 | `enabled` | true | false pauses everything without unloading the job |
 | `notifications` / `banners` | true / true | tty + next-prompt line / macOS banner |
-| `other_benches` | `[]` | paths of other benches whose sessions this watcher notes |
 | `topic_aliases` | `{}` | shorthand topic -> real convo folder |
 | `undeclared_topic` | `the-bench` | folder for a session with no topic |
 | `model` | `haiku` | model for `claude -p` (unused when the bench has `lib/bench_ai.py`) |
