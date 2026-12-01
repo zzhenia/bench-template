@@ -32,6 +32,13 @@ Keeps a bench current with the bench template named by `BENCH_UPSTREAM_URL` in
   `skills/` (their home is `core/skills/` or `personal/skills/`), moves a skill
   found only there into `personal/skills/`, and creates `master-instructions.md`
   from `master-instructions.template.md` when the bench has none.
+- **Scheduled jobs (every run).** Every `core/tools/<name>/schedule.plist`
+  job that is not installed, not loaded or outdated is installed
+  (`core/bin/install-schedules.sh`), on a new bench and after every update. The
+  nightly run leaves out auto-push, the job it runs inside; `/update` installs
+  it. A job that still does not run shows as a notice at session start
+  (`core/bin/check-schedules.sh`) with the command that fixes it, and in the
+  nightly Slack message; the notice clears once the job runs.
 - **Core only.** `BENCH_UPDATE_SCOPE=core` in `config/bench.env` limits updates
   to `core/`, for a bench that was not made from the template.
 - `config/bench-upstream` records the template version last applied.

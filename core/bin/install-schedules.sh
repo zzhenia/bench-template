@@ -34,20 +34,25 @@
 #   BENCH_SLUG=<slug>   label part; default: the bench folder name, lowercased
 #
 # Usage:
-#   install-schedules.sh [--dry-run] [--replace-legacy] [name ...]
-#   install-schedules.sh --list
-# With names, only those jobs are handled.
+#   install-schedules.sh [--dry-run] [--replace-legacy] [--core] [name ...]
+#   install-schedules.sh --list [--core]
+#   install-schedules.sh --missing [--core]
+# With names, only those jobs are handled. --core: only core/tools/ jobs.
+# --missing prints the name of each job that is not installed, not loaded or
+# outdated (installed plist differs from its template); nothing when all run.
 
 set -u
 BENCH="${BENCH_ROOT:-$(cd "$(dirname "$0")/../.." && pwd -P)}"
 AGENTS="$HOME/Library/LaunchAgents"
-DRY=0; LIST=0; REPLACE=0; ONLY=()
+DRY=0; LIST=0; MISSING=0; CORE=0; REPLACE=0; ONLY=()
 for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;;
     --list) LIST=1 ;;
+    --missing) MISSING=1 ;;
+    --core) CORE=1 ;;
     --replace-legacy) REPLACE=1 ;;
-    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) ONLY+=("$a") ;;
   esac
@@ -64,6 +69,7 @@ templates() {
   for f in "$BENCH"/core/tools/*/schedule.plist "$BENCH"/tools/*/schedule.plist "$BENCH"/tools/*/*/schedule.plist; do
     [ -f "$f" ] || continue
     case "$f" in *"/~archive/"*|*"/archive/"*) continue ;; esac
+    [ $CORE -eq 1 ] && case "$f" in "$BENCH"/core/tools/*) ;; *) continue ;; esac
     echo "$f"
   done
 }
@@ -139,13 +145,19 @@ while IFS= read -r tpl; do
   other=""; [ $one_per_mac -eq 1 ] && other=$(other_bench_job "$name" "$plist")
   legacy=$(legacy_jobs "$name" "$plist")
 
-  if [ $LIST -eq 1 ]; then
+  if [ $LIST -eq 1 ] || [ $MISSING -eq 1 ]; then
     if [ -n "$other" ]; then st="runs for another bench ($(label_of "$other"))"
-    elif [ -f "$plist" ] && loaded "$label"; then st="installed, loaded"
+    elif [ -f "$plist" ] && loaded "$label"; then
+      st="installed, loaded"
+      [ "$(cat "$plist")" = "$(render "$tpl" "$label" "$(resolve_python "$plist" $legacy)")" ] || st="installed, outdated"
     elif [ -f "$plist" ]; then st="installed, NOT loaded"
     else st="not installed"; fi
     [ -n "$legacy" ] && st="$st; old job: $(for l in $legacy; do label_of "$l"; done | tr '\n' ' ')"
     [ $one_per_mac -eq 1 ] && st="$st [one per Mac]"
+    if [ $MISSING -eq 1 ]; then
+      case "$st" in "not installed"*|*"NOT loaded"*|*outdated*) echo "$name" ;; esac
+      continue
+    fi
     printf '%-16s %-44s %s\n' "$name" "$label" "$st"
     continue
   fi
@@ -191,13 +203,17 @@ while IFS= read -r tpl; do
   fi
 done < <(templates)
 
+[ $MISSING -eq 1 ] && exit 0
 [ $n_tpl -eq 0 ] && echo "No schedule.plist templates${ONLY[*]:+ for: ${ONLY[*]}}."
 if [ $LIST -eq 1 ]; then
   for f in "$AGENTS"/com.bench."$SLUG".*.plist; do
     [ -f "$f" ] || continue
     n=${f##*/com.bench.$SLUG.}; n=${n%.plist}
-    [ -f "$BENCH/core/tools/$n/schedule.plist" ] || ls "$BENCH"/tools/"$n"/schedule.plist "$BENCH"/tools/*/"$n"/schedule.plist >/dev/null 2>&1 \
-      || printf '%-16s %-44s %s\n' "$n" "com.bench.$SLUG.$n" "installed, no template (remove with launchctl unload + rm)"
+    has_tpl=0
+    for t in "$BENCH/core/tools/$n/schedule.plist" "$BENCH/tools/$n/schedule.plist" "$BENCH"/tools/*/"$n"/schedule.plist; do
+      [ -f "$t" ] && has_tpl=1
+    done
+    [ $has_tpl -eq 1 ] || printf '%-16s %-44s %s\n' "$n" "com.bench.$SLUG.$n" "installed, no template (remove with launchctl unload + rm)"
   done
 fi
 exit $rc
