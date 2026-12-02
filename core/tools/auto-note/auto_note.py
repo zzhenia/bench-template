@@ -208,9 +208,10 @@ UNDECLARED_TOPIC = "the-bench"
 # main() copies it here. Tab-close warnings ignore it.
 NOTE_NOTIFICATIONS_ENABLED = True
 
-# macOS banners only (config "banners"). Off leaves the pink terminal line
-# and the parked notice alone, and silences tab-close banners too.
-BANNERS_ENABLED = True
+# macOS banners only (config "banners"), off unless a bench turns them on. Off
+# leaves the pink terminal line and the parked notice alone, and silences
+# tab-close banners too.
+BANNERS_ENABLED = False
 
 
 def log(msg: str) -> None:
@@ -237,7 +238,7 @@ def load_config() -> dict:
     cfg.setdefault("max_transcript_chars", 60000)
     cfg.setdefault("enabled", True)
     cfg.setdefault("notifications", True)
-    cfg.setdefault("banners", True)
+    cfg.setdefault("banners", False)
     # `--exit`: a window the user is closing gets a fresh note if it said at least
     # this much since the last one. Lower than the sweep's gate on purpose: the
     # window is going away, this is the last chance.
