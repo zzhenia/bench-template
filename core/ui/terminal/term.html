@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terminal</title>
+<link rel="stylesheet" href="/xterm/xterm.css">
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+html, body { height: 100%; margin: 0; background: #13151a; overflow: hidden; }
+body.light { background: #ffffff; }
+#t { position: absolute; inset: 6px 4px 4px 10px; }
+#msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; font: 13px/1.5 'Spline Sans Mono', monospace; color: #a69e91; background: inherit; text-align: center; padding: 24px; z-index: 5; }
+#msg.on { display: flex; }
+#msg b { color: #c8c2b9; font-weight: 600; display: block; } body.light #msg { color: #5f6773; } body.light #msg b { color: #3a4250; }
+#drop { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font: 13px/1.5 'Spline Sans Mono', monospace; color: #c8c2b9; background: rgba(19,21,26,.7); border: 2px dashed #5f6773; z-index: 6; pointer-events: none; }
+#drop.on { display: flex; } body.light #drop { color: #3a4250; background: rgba(255,255,255,.75); }
+#toast { position: absolute; right: 12px; bottom: 10px; font: 12px 'Spline Sans Mono', monospace; color: #a69e91; z-index: 6; display: none; } #toast.on { display: block; }
+#msg button { font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: 4px; padding: 5px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<div id="msg"></div>
+<div id="drop">Drop to paste the path</div>
+<div id="toast"></div>
+<script src="/xterm/xterm.js"></script>
+<script src="/xterm/addon-fit.js"></script>
+<script src="/xterm/addon-web-links.js"></script>
+<script>
+/* A Bench terminal: xterm.js wired to the Mac helper (mac/term_helper.py). The helper keeps the shell; this page only attaches. */
+const Q = new URLSearchParams(location.search), SID = Q.get('sid') || '', TID = Q.get('tid') || '';
+const DARK = { background: '#13151a', foreground: '#c8c2b9', cursor: '#c8c2b9', selectionBackground: '#3d4250' };
+const LIGHT = { background: '#ffffff', foreground: '#3a4250', cursor: '#3a4250', selectionBackground: '#cfd8e6',
+  black: '#3a4250', red: '#c0392b', green: '#2a8a4a', yellow: '#a06a00', blue: '#2a62c9', magenta: '#8e44ad', cyan: '#1a8a94', white: '#8a93a0',
+  brightBlack: '#5f6773', brightRed: '#d0453a', brightGreen: '#2f9a55', brightYellow: '#b07a00', brightBlue: '#3a72d9', brightMagenta: '#9e54bd', brightCyan: '#2a9aa4', brightWhite: '#3a4250' };
+const isDark = () => { try { if (parent !== window && parent.fcTheme) return parent.fcTheme.dark(); } catch (e) {} const m = document.cookie.match(/(?:^|; )fc_theme=(dark|light)/); return m ? m[1] === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const term = new Terminal({ fontFamily: "Menlo, Monaco, 'Courier New', monospace", fontSize: 12, lineHeight: 1, cursorBlink: true, scrollback: 10000, macOptionIsMeta: true, allowProposedApi: true });
+const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
+term.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => { try { parent.postMessage({ benchOpen: url }, location.origin); } catch (x) { window.open(url, '_blank'); } }));
+function paint() { const d = isDark(); document.body.classList.toggle('light', !d); term.options.theme = d ? DARK : LIGHT; }
+paint(); term.open(document.getElementById('t'));
+addEventListener('message', e => { if (e.data && 'benchTheme' in e.data) paint(); });
+
+const enc = new TextEncoder(); let ws = null, info = null, tries = 0, gone = false;
+const msg = (html, retry) => { const m = document.getElementById('msg'); m.innerHTML = html + (retry ? '<button id="again">Try again</button>' : ''); m.classList.toggle('on', !!html); const b = document.getElementById('again'); if (b) b.onclick = () => { tries = 0; connect(); }; };
+const ctl = o => { if (ws && ws.readyState === 1) ws.send(new Uint8Array([0, ...enc.encode(JSON.stringify(o))])); };
+function refit() { if (!document.getElementById('t').offsetWidth) return; try { fit.fit(); } catch (e) {} ctl({ resize: [term.cols, term.rows] }); }
+new ResizeObserver(() => { clearTimeout(refit.t); refit.t = setTimeout(refit, 60); }).observe(document.getElementById('t'));
+let pending = '';  // keys typed while the tab is reconnecting: sent once it is back, never dropped
+term.onData(d => { if (ws && ws.readyState === 1) ws.send(enc.encode(d)); else if (pending.length < 100000) pending += d; });
+term.onBinary(d => { if (ws && ws.readyState === 1) ws.send(Uint8Array.from(d, c => c.charCodeAt(0))); });
+
+function open1(base) {  // one address of the helper: resolves with an open socket, or null
+  return new Promise(res => { let s, done = false; const end = v => { if (!done) { done = true; res(v); } };
+    try { s = new WebSocket(`${base}/pty?id=${encodeURIComponent(info.id)}&convo=${encodeURIComponent(info.convo || '')}${info.shell ? '&shell=1' : ''}&cols=${term.cols}&rows=${term.rows}`); } catch (e) { return end(null); }
+    s.binaryType = 'arraybuffer'; s.onopen = () => end(s); s.onerror = () => end(null); s.onclose = () => end(null); setTimeout(() => { if (!done) { try { s.close(); } catch (e) {} end(null); } }, 5000); });
+}
+async function connect() {
+  if (ws) return; msg('Connecting to the Mac…');
+  try { if (!info) { const r = await fetch(`/api/term/${SID}/${TID}`); if (!r.ok) throw new Error((await r.json()).detail || r.status); info = await r.json(); } }
+  catch (e) { return msg('<b>This terminal could not be loaded</b>' + String(e.message || e), true); }
+  try { fit.fit(); } catch (e) {}
+  let s = null; for (const u of info.urls) { s = await open1(u); if (s) break; }
+  if (!s) { if (tries++ < 2) return setTimeout(connect, 1500);
+    return msg('<b>Mac helper not running</b>The terminal lives on the Mac. It is asleep or off, the helper has stopped,<br>or this device is not on Tailscale.<br>If the browser asked to reach devices on the local network, choose Allow.', true); }
+  ws = s; tries = 0; gone = false; term.reset(); msg('');
+  s.onmessage = e => { if (typeof e.data === 'string') { try { const j = JSON.parse(e.data); if (j.ended) gone = true; if ('dropped' in j && j.dropped < j.asked) toast(j.dropped ? `${j.asked - j.dropped} of ${j.asked} not found on the Mac` : 'Not found on the Mac'); } catch (x) {} return; } term.write(new Uint8Array(e.data)); };
+  s.onclose = () => { ws = null; if (gone) msg('<b>Terminal ended</b>Its shell was closed. The Claude Code session is kept and opens again.', true); else setTimeout(connect, 800); };
+  refit(); term.focus();
+  if (pending) { s.send(enc.encode(pending)); pending = ''; }
+}
+document.fonts.ready.then(() => { try { fit.fit(); } catch (e) {} connect(); });
+addEventListener('focus', () => term.focus());
+
+/* Drag files or folders from Finder onto the terminal (Shift optional): their full paths are typed in, as in Terminal and Cursor.
+   A browser does not reveal where a dropped file lives, so the helper finds it on the Mac by name, size and date. */
+const dropEl = document.getElementById('drop'), toastEl = document.getElementById('toast');
+function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 3500); }
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+let depth = 0;
+addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropEl.classList.add('on'); });
+addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--depth <= 0) { depth = 0; dropEl.classList.remove('on'); } });
+addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+addEventListener('drop', e => {
+  if (!hasFiles(e)) return; e.preventDefault(); depth = 0; dropEl.classList.remove('on');
+  const items = [...e.dataTransfer.items].filter(i => i.kind === 'file').map(i => { const f = i.getAsFile(), en = i.webkitGetAsEntry && i.webkitGetAsEntry();
+    return f && { name: f.name, size: f.size, mtime: f.lastModified, dir: !!(en && en.isDirectory) }; }).filter(Boolean);
+  if (!items.length) return;
+  if (!ws || ws.readyState !== 1) return toast('Not connected to the Mac');
+  ctl({ drop: items }); term.focus();
+});
+</script>
+</body>
+</html>

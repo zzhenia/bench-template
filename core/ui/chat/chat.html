@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/core-ui/chat/chat.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+/* An app's chat sidebar: side.js frames this page; relay.py serves it with the app's settings. */
+:root {
+  --bg: #f6f8fb; --card: #ffffff; --cardb: #e3e7ec; --tx: #3a4250; --mut: #5f6773; --faint: #9aa3b2; --hd: #11141c;
+  --ac: #0e9e63; --tint: #eef7f1; --input-bg: #f6f8fb; --amber: #d9962b; --danger: #d9534f;
+  --font-sans: 'Archivo', sans-serif; --font-mono: 'Spline Sans Mono', monospace;
+}
+[data-theme="dark"] {
+  --bg: #13151a; --card: #1b1d24; --cardb: #37342f; --tx: #c8c2b9; --mut: #a69e91; --faint: #625e5b; --hd: #ccc7c0;
+  --ac: #6cffb1; --tint: #152121; --input-bg: #15171d;
+}
+html, body { height: 100%; margin: 0; }
+body { background: var(--card); color: var(--tx); font: 14px/1.45 var(--font-sans); overflow: hidden; }
+button, select, input, textarea { font-family: inherit; }
+.cp { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cp-head { display: flex; align-items: center; gap: 8px; flex: none; height: 44px; padding: 0 8px 0 14px; border-bottom: .5px solid var(--cardb); font: 600 10px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.cp-new { position: relative; margin-left: auto; }
+.cp-new > button, .cp-x { border: 0; background: none; color: var(--mut); cursor: pointer; width: 30px; height: 30px; border-radius: 4px; font: 400 20px/1 var(--font-sans); }
+.cp-new > button:hover, .cp-x:hover { background: var(--tint); color: var(--hd); }
+.cp-menu { display: none; position: absolute; right: 0; top: 34px; z-index: 20; min-width: 150px; background: var(--card); border: .5px solid var(--cardb); border-radius: 6px; padding: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.cp-new.open .cp-menu { display: block; }
+.cp-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--tx); font: 13px var(--font-sans); padding: 8px 10px; border-radius: 4px; cursor: pointer; }
+.cp-menu button:hover { background: var(--tint); }
+#cp-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#cp-terms { display: none; flex: 1; min-height: 0; position: relative; background: #13151a; }
+#cp-pane.term #cp-terms { display: block; }
+#cp-pane.term #ec-chat { display: none; }
+#cp-terms iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; }
+#cp-terms iframe.on { display: block; }
+#cp-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 70; display: none; max-width: 86%; padding: 8px 12px; border-radius: 6px; background: var(--hd); color: var(--card); font: 13px var(--font-sans); }
+#cp-toast.on { display: block; }
+</style>
+</head>
+<body>
+<div class="cp">
+  <div class="cp-head"><span>Chat</span>
+    <span class="cp-new"><button id="cp-plus" title="New conversation, terminal or shell">+</button>
+      <span class="cp-menu"><button data-mode="chat" title="A new conversation with an agent">New chat</button><button data-mode="term" title="Claude Code on the Mac, in the bench folder">Terminal</button><button data-mode="shell" title="A plain shell on the Mac, in the bench folder">Shell</button></span></span>
+    <button class="cp-x" id="cp-close" title="Close the sidebar (⌘])">×</button>
+  </div>
+  <div id="cp-pane"></div>
+</div>
+<div id="cp-toast"></div>
+<script>
+const CFG = /*CONFIG*/{};
+// The page around this frame: window.benchChat = { context() → {title, text, see}, close() } (side.js sets close)
+const host = () => { try { return parent !== window && parent.benchChat || null; } catch (e) { return null; } };
+(function () { const D = document.documentElement;   // light/dark follows the app around this frame, or the shared cookie
+  const dark = () => { try { if (parent !== window && parent.fcTheme) return parent.fcTheme.dark(); } catch (e) {}
+    const m = document.cookie.match(/(?:^|; )fc_theme=(dark|light)/); return m ? m[1] === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+  const paint = () => { if (dark()) D.setAttribute('data-theme', 'dark'); else D.removeAttribute('data-theme');
+    document.querySelectorAll('#cp-terms iframe').forEach(f => { try { f.contentWindow.postMessage({ benchTheme: 1 }, '*'); } catch (e) {} }); };
+  paint(); try { parent.document.addEventListener('fc-theme', paint); } catch (e) {}
+  addEventListener('focus', paint); })();
+function esc(s) { return s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') : ''; }
+function toast(msg) { const t = document.getElementById('cp-toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+const LS = { get(k, d) { try { const v = localStorage.getItem('chat.' + CFG.sid + '.' + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem('chat.' + CFG.sid + '.' + k, JSON.stringify(v)); } catch (_) {} } };
+const ctx = () => { const h = host(); try { return h && h.context ? h.context() : null; } catch (e) { return null; } };
+window.EC_HOST = {
+  sid: CFG.sid, main: CFG.main, all: CFG.all, agent: CFG.agent, name: CFG.name, convo: CFG.convo,
+  avatars: CFG.avatars, emoji: CFG.emoji, alias: CFG.alias,
+  job: () => ({ id: CFG.sid, job_id: CFG.sid, title: CFG.name }),
+  mainTitle: name => `${name} · also in Bench (${CFG.sid})`,
+  empty: who => `Ask ${who} about what is on the ${CFG.name} page.`,
+  // What the agent is told the user has in front of them: what the app says, else just its name
+  context() { const c = ctx(); return { workspace: CFG.name, active: { title: c ? c.title : CFG.name, path: '', url: '', text: c ? c.text : '', page_title: CFG.name }, open: [] }; },
+  see() { const c = ctx(); return c && c.see || CFG.name; },
+};
+</script>
+<script src="/core-ui/chat/chat.js"></script>
+<script src="/core-ui/terminal/droppath.js"></script>
+<script>
+/* The pane shows the conversation picked in the list, or its terminal (Bench's /term page, one frame per terminal, kept while the sidebar lives). */
+const cpTerms = new Map();
+function renderPanelTab() {
+  const pane = document.getElementById('cp-pane'); ecMount(pane);
+  let box = document.getElementById('cp-terms'); if (!box) { box = document.createElement('div'); box.id = 'cp-terms'; }
+  if (box.parentElement !== pane) pane.appendChild(box);
+  const t = ecSelTerm(), key = t ? t.key : '';
+  if (key && !cpTerms.has(key)) { const f = document.createElement('iframe'); f.title = t.shell ? 'Shell' : 'Terminal';
+    f.setAttribute('allow', 'clipboard-read; clipboard-write; local-network-access');
+    f.src = `${CFG.term || ''}/term?sid=${encodeURIComponent(t.sid)}&tid=${encodeURIComponent(t.tid)}`; box.appendChild(f); cpTerms.set(key, f); }
+  cpTerms.forEach((f, k) => f.classList.toggle('on', k === key));
+  pane.classList.toggle('term', !!key);
+  if (key) cpTerms.get(key).focus();
+}
+renderPanelTab();
+const cpNew = document.querySelector('.cp-new');
+document.getElementById('cp-plus').onclick = e => { e.stopPropagation(); cpNew.classList.toggle('open'); };
+document.querySelector('.cp-menu').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b) return; cpNew.classList.remove('open'); ecNew(b.dataset.mode); };
+document.addEventListener('click', () => cpNew.classList.remove('open'));
+const cpClose = () => { const h = host(); if (h && h.close) h.close(); };
+document.getElementById('cp-close').onclick = cpClose;
+// ⌘⌥\ (light/dark) and ⌘] (the sidebar) work while typing here too
+addEventListener('keydown', e => { try {
+  if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === 'Backslash') { e.preventDefault(); parent.fcTheme.toggle(); }
+  else if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'BracketRight') { e.preventDefault(); cpClose(); } } catch (x) {} }, true);
+</script>
+</body>
+</html>

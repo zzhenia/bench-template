@@ -1,0 +1,109 @@
+/* The agent chat of every bench app (chat.js). The page around it supplies the colour and font tokens
+   (--bg --card --cardb --tx --mut --faint --hd --ac --tint --input-bg --amber --danger --font-sans --font-mono);
+   chat.html sets its own. */
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.f-empty { padding: 2px 6px 8px; font-size: 12px; color: var(--faint); }
+.agent { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ag-abar { display: flex; gap: 6px; padding: 8px; border-bottom: .5px solid var(--cardb); align-items: center; }
+.ag-abar select.ag-agent { flex: none; width: auto; min-width: 0; padding: 4px 6px; border: .5px solid var(--cardb); border-radius: 4px; background: var(--input-bg); color: var(--hd); font: 600 12px var(--font-sans); }
+.ag-days { display: flex; gap: 4px; flex: none; }
+.ag-ttl { flex: 1; min-width: 0; font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-abtn { padding: 4px 10px; border: .5px solid var(--cardb); border-radius: 4px; background: var(--card); color: var(--tx); font: 12px var(--font-sans); cursor: pointer; }
+.ag-abtn.send { background: var(--ac); color: var(--bg); border-color: var(--ac); font-weight: 600; }
+.ag-abtn:disabled { opacity: .5; cursor: default; }
+.ag-abtn[hidden] { display: none; }
+.ag-alist { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
+/* the day line sits over the list's 8px padding: flush with its top and both sides, nothing shows around it while stuck */
+.ag-day { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 -8px; padding: 6px 12px; background: var(--bg); font-size: 11px; font-weight: 600; color: var(--mut); }
+.ag-day::before, .ag-day::after { content: ''; flex: 1; border-top: .5px solid var(--cardb); }
+.ag-day.today { color: var(--ac); }
+.ag-av { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--card); font-size: 20px; line-height: 1; vertical-align: middle; margin-right: 18px; object-fit: cover; flex: none; }
+img.ag-av.me { margin: 0 0 0 8px; }
+.ag-am { max-width: 100%; }
+.ag-am .ag-ab { padding: 7px 10px; border-radius: 8px; line-height: 20px; font-size: 14px; letter-spacing: .022em; overflow-wrap: anywhere; }
+.ag-am.me { align-self: flex-end; max-width: 88%; }
+.ag-am.me .ag-ab { background: var(--tint); color: var(--hd); white-space: pre-wrap; }
+.ag-am.ag .ag-ab { padding: 0 4px; border: 0 solid var(--cardb); }
+.ag-am.ag .ag-ab p { margin: 0 0 .6em; } .ag-am.ag .ag-ab p:last-child { margin: 0; }
+.ag-am.ag .ag-ab a { color: var(--ac); }
+/* a code block in a message (Slack drafts come that way) reads as plain text: the message's own font, lines wrap */
+.ag-am.ag .ag-ab pre, .ag-am.ag .ag-ab pre code { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: none; padding: 0; margin: 0; border: 0; }
+.ag-am.seed .ag-ab { border-left: 3px solid var(--ac); border-radius: 0; padding-left: 10px; }
+.ag-am.err .ag-ab { border-color: var(--danger); color: var(--danger); }
+.ag-am.slack .ag-ab, .ag-am.note .ag-ab { border-style: dashed; }
+.ag-am .ag-aw { font-size: 11px; line-height: 1.45; color: var(--faint); margin: 8px 4px; text-align: right; }
+.ag-am.me .ag-aw { display: flex; justify-content: flex-end; align-items: center; }
+.ag-awt { min-width: 0; overflow-wrap: anywhere; }
+.ag-am.seed .ag-aw { text-align: left; }
+.ag-ah { font-size: 11px; color: var(--faint); margin: 6px 4px 10px; }
+.ag-when { white-space: nowrap; }
+.ag-st.q { color: var(--amber); font-family: var(--font-mono); }
+.ag-chip { border: .5px solid var(--cardb); border-radius: 3px; padding: 1px 5px; margin-right: 6px; color: var(--mut); }
+.ag-mic { border: 0; background: none; padding: 0 2px; color: var(--faint); cursor: pointer; vertical-align: middle; }
+.ag-mic .i { width: 18px; height: 18px; stroke-width: 1.4; }
+.ag-acts { display: flex; gap: 16px; margin: 10px 4px 4px; }
+.ag-am.me .ag-acts { justify-content: flex-end; gap: 6px; margin-top: 0; }
+.ag-nrep { font-size: 12px; font-weight: 600; color: var(--ac); }
+.ag-am.me .ag-nrep { display: block; margin: 4px 4px 0 auto; text-align: right; }
+.ag-mic:hover { color: var(--ac); }
+.ag-am.me:has(.ag-edit) { align-self: stretch; max-width: 100%; }
+.ag-edit { width: 100%; resize: vertical; padding: 6px 8px; border: .5px solid var(--ac); border-radius: 5px; background: var(--input-bg); color: var(--hd); font: 13px var(--font-sans); box-sizing: border-box; }
+.ag-dots { color: var(--mut); font-style: italic; }
+.ag-ain { border-top: .5px solid var(--cardb); padding: 10px 8px 8px; }
+.ag-asee { font-size: 11px; color: var(--mut); margin: 2px 2px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-ain textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 6px 8px; border: .5px solid var(--cardb); border-radius: 5px; background: var(--input-bg); color: var(--hd); font: 13px var(--font-sans); }
+/* the input grows with its text: two lines at least, half the window at most, then it scrolls */
+.ag-ain textarea.ag-text { padding: 10px 12px; font: 14px/22px var(--font-sans); letter-spacing: .022em; resize: none; min-height: 66px; max-height: 50vh; overflow-y: auto; }
+.ag-arow { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.ag-ic { display: inline-flex; align-items: center; padding: 4px 7px; }
+.ag-ic .i { width: 15px; height: 15px; }
+.ag-ic.on { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.ag-sp { flex: 1; }
+/* the Jira switch's row: sprint and story points of the ticket the next message asks for */
+.ag-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); margin-bottom: 6px; padding: 6px 8px; border: .5px solid var(--ac); border-radius: 5px; }
+.ag-opt[hidden] { display: none; }
+.ag-opt select, .ag-opt input { background: var(--input-bg); border: .5px solid var(--cardb); border-radius: 4px; padding: 3px 6px; font: 12px var(--font-sans); color: var(--hd); max-width: 100%; }
+.ag-opt .ag-pts { width: 56px; }
+/* quote-reply: the bar over the input, the block inside a sent message, the floating button by highlighted text */
+.ag-quote { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 6px; padding: 2px 0 2px 8px; border-left: 2px solid var(--ac); font-size: 12px; line-height: 17px; color: var(--mut); }
+.ag-quote[hidden] { display: none; }
+.ag-qb { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ag-qs { color: var(--hd); font-weight: 600; margin-right: 6px; } .ag-qs:empty { display: none; }
+.ag-qc { flex: none; width: 20px; height: 20px; padding: 0; border: .5px solid var(--cardb); border-radius: 4px; background: none; color: var(--mut); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ag-qc:hover { color: var(--hd); border-color: var(--ac); } .ag-qc .i { width: 12px; height: 12px; }
+.ag-q { display: block; margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--ac); font-size: 12px; line-height: 17px; color: var(--mut); white-space: pre-wrap; max-height: 68px; overflow: hidden; } .ag-q b { display: block; color: var(--hd); }
+#ec-qbtn { position: fixed; z-index: 60; display: none; align-items: center; gap: 5px; padding: 4px 8px; border: .5px solid var(--ac); border-radius: 4px; background: var(--card); color: var(--hd); font: 500 12px var(--font-sans); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); } #ec-qbtn .i { width: 13px; height: 13px; }
+.ag-att { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-att:not(:empty) { margin-bottom: 6px; }
+.ag-att .th { position: relative; width: 56px; height: 56px; border-radius: 5px; overflow: hidden; border: .5px solid var(--cardb); background: var(--card); }
+.ag-att .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ag-att .th.doc, .ag-afiles span { display: flex; align-items: center; gap: 4px; width: auto; max-width: 220px; height: 28px; padding: 0 22px 0 6px; font: 12px var(--font-sans); color: var(--hd); white-space: nowrap; }
+.ag-att .th.doc em, .ag-afiles em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+.ag-afiles { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-bottom: 4px; }
+.ag-afiles span { padding: 0 8px; border: .5px solid var(--cardb); border-radius: 6px; background: var(--card); }
+.ag-att .th.up { opacity: .5; }
+.ag-att .th button { position: absolute; top: 1px; right: 1px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; line-height: 16px; cursor: pointer; }
+.ag-ain.drop { outline: 1px solid var(--ac); outline-offset: -2px; }
+.ag-aimgs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-bottom: 4px; }
+.ag-aimgs a { display: block; max-width: 160px; }
+.ag-aimgs img { max-width: 160px; max-height: 120px; border-radius: 6px; display: block; border: .5px solid var(--cardb); }
+
+/* Chat panel list: the job's conversations, threads (indented under what they grew from) and terminals; the picked one shows under it */
+#ec-chats { flex: none; max-height: 28%; overflow-y: auto; padding: 4px 0; border-bottom: .5px solid var(--cardb); }
+#ec-chats:empty { display: none; }
+.ec-row { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--tx); font: 12.5px/1.2 var(--font-sans); padding: 5px 10px 5px 8px; cursor: pointer; text-align: left; }
+.ec-row .i { width: 15px; height: 15px; flex: none; color: var(--mut); }
+.ec-row:hover { background: var(--tint); }
+.ec-row.on { background: var(--tint); color: var(--ac); font-weight: 600; }
+.ec-row.on .i { color: var(--ac); }
+.ec-row.un { font-weight: 600; color: var(--hd); }
+.ec-rt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-busy { color: var(--mut); }
+.ec-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ac); flex: none; }
+.ec-ren { flex: 1; min-width: 0; font: 12.5px var(--font-sans); padding: 2px 4px; border: .5px solid var(--ac); border-radius: 3px; background: var(--input-bg); color: var(--hd); }
+.ag-back { display: inline-flex; align-items: center; gap: 2px; max-width: 45%; padding: 3px 6px; }
+.ag-back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-back .i { width: 14px; height: 14px; flex: none; }
+.ag-acts .ag-nrep { border: 0; background: none; padding: 0; cursor: pointer; }
+button.ag-nrep { border: 0; background: none; cursor: pointer; font-family: var(--font-sans); }
+.ag-nrep .new { color: var(--hd); }
