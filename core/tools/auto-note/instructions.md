@@ -59,7 +59,7 @@ days are pruned.
 Once, in the window itself: a pink line on its tty, and the same line printed by
 the hook on the next prompt (`systemMessage`, also passed as context so Claude
 appends rather than writing a second note). `"banners": true` adds a macOS
-notification. Both text channels are ASCII only. Full history:
+notification (off by default). Both text channels are ASCII only. Full history:
 `state/auto-note/auto-note.log`; launchd output in `/tmp/<label>.log|.err`.
 `state/auto-note/.last-run` is touched every sweep.
 
@@ -78,7 +78,7 @@ All keys are optional.
 | `autoclose.enabled` / `idle_minutes` | true / 60 | close finished windows after this long |
 | `autoclose.shell_idle_minutes` | 240 | close idle plain-shell tabs after this long |
 | `enabled` | true | false pauses everything without unloading the job |
-| `notifications` / `banners` | true / true | tty + next-prompt line / macOS banner |
+| `notifications` / `banners` | true / false | tty + next-prompt line / macOS banner |
 | `topic_aliases` | `{}` | shorthand topic -> real convo folder |
 | `undeclared_topic` | `the-bench` | folder for a session with no topic |
 | `model` | `haiku` | model for `claude -p` (unused when the bench has `lib/bench_ai.py`) |
