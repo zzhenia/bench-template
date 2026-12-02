@@ -17,6 +17,8 @@ function engine(on: any, tokens: { n: number }, state: { json: string }, calls: 
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: tokens.n, window: 200000 }, rateLimits: [] } }))
   on('fs.read', (_: any, e: any) => {
     if (String(e.path).endsWith('state.json')) return { value: state.json }
+    // Only the bench has a note writer.
+    if (String(e.path).endsWith('auto_note.py') && !String(e.path).startsWith(`${CWD}/core/`)) throw new Error('ENOENT')
     return { value: '{"threshold_tokens": 100000}' }
   })
   on('process.run', async () => {
@@ -94,6 +96,42 @@ test('silent outside the bench', async ($, on) => {
   await $.turn.complete({ turnId: 't1', answer: '' } as any)
   const ui = await $.ui.mount(BAND as any)
   expect(await ui.find({ type: 'Text', text: /token limit/ })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('a session in any other bench is noted by that bench, with nothing configured', async ($, on) => {
+  const OTHER = '/tmp/other-bench'
+  const runs: string[] = []
+  let state = '{"noted":{}}'
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: `${OTHER}/convos` }))
+  on('session.id', () => ({ value: 'sid-1' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 150000, window: 200000 }, rateLimits: [] } }))
+  on('fs.read', (_: any, e: any) => {
+    const path = String(e.path)
+    if (path === `${OTHER}/state/auto-note/state.json`) return { value: state }
+    if (path.endsWith('auto_note.py') && path !== `${OTHER}/core/tools/auto-note/auto_note.py`) throw new Error('ENOENT')
+    if (path.endsWith('state.json')) return { value: '{"noted":{}}' }
+    return { value: '{}' }
+  })
+  on('process.run', (_: any, e: any) => {
+    runs.push(String(e.argv?.[1] ?? e.command?.[1]))
+    state = JSON.stringify({ noted: { 'sid-1': { topic: 'misc', file: 'convos/misc/x.md', at: 'later' } } })
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const calls: string[] = []
+  on('command.run', (_: any, e: any) => (calls.push(`/${e.command}`), { text: '' }))
+  on('prompt.submit', (_: any, e: any) => (calls.push(e.text), { text: e.text }))
+  on('turn.complete', () => ({ text: '' }))
+  on('ui.render', ($: any, e: any) => { const { Text } = $.ui.resolve(e); return <Text>engine</Text> })
+  await $.session.start({ cwd: `${OTHER}/convos`, surface: 'terminal', isInteractive: true })
+  await $.turn.complete({ turnId: 't1', answer: '' } as any)
+
+  const ui = await $.ui.mount(BAND as any)
+  await ui.press({ key: 'restart' })
+  expect(runs).toEqual([`${OTHER}/core/tools/auto-note/auto_note.py`])
+  expect(calls[0]).toBe('/clear')
+  expect(calls[1]).toMatch(/^>>misc Context trimmed/)
   await ui.unmount()
 })
 

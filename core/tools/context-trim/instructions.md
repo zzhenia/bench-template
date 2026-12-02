@@ -1,10 +1,10 @@
 # context-trim
 
-A Claude Code mod. After each turn in a session inside this bench (or in a
-`bench_dirs` entry) it reads the conversation's token count. Past
+A Claude Code mod. After each turn in a session inside any bench (a folder
+holding `core/tools/auto-note`) it reads the conversation's token count. Past
 `threshold_tokens` a band appears above the prompt:
 
-- `1` writes the session note (`core/tools/auto-note`, same writer as the idle
+- `1` writes the session note (that bench's own `core/tools/auto-note`, same writer as the idle
   sweep), clears the conversation in the same window and resumes with `>><topic>`.
   Messages typed while the note is written are held and sent after the resume line;
   a pasted image is saved to `/tmp/context-trim/` and the carried message names its path.
@@ -27,8 +27,8 @@ Settings: defaults in `config.json` here; a bench overrides any key in
 | `snooze_tokens` | 25000 | how much later "not now" asks again |
 | `max_attempts` / `retry_seconds` | 3 / 30 | note retries |
 | `python` | `/usr/bin/python3` | interpreter for `auto_note.py` |
-| `bench_dirs` | `[]` | other bench paths (absolute) whose sessions also get the band |
 
 Loaded in every session through `CLAUDE_CODE_PLUGIN_DIRS` in
 `~/.claude/settings.json` (and any other login's settings), pointing at
-`<bench>/core/tools/context-trim`. Tests: `claude plugin test core/tools/context-trim`.
+`<bench>/core/tools/context-trim`. One loaded copy serves every bench on the Mac;
+each bench reads its own `config/context-trim.json`. Tests: `claude plugin test core/tools/context-trim`.
