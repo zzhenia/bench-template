@@ -3,10 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Trim } from '../types'
 
-// The plugin lives at <bench>/core/tools/context-trim. Sessions inside that
-// bench (or in `bench_dirs`, benches whose notes this bench's auto-note writes)
-// get the band, and the bench's auto-note writes the note.
-const SELF = '/core/tools/context-trim'
+// The plugin is loaded from one bench's core/tools/context-trim but serves every
+// bench: a session gets the band when its folder is inside any bench (a folder
+// holding core/tools/auto-note), and that bench's own auto-note writes the note.
+const NOTE_WRITER = 'core/tools/auto-note/auto_note.py'
 
 type Config = {
   threshold_tokens: number
@@ -14,21 +14,24 @@ type Config = {
   max_attempts: number
   retry_seconds: number
   python: string
-  bench_dirs: string[]
 }
 
 const DEFAULTS: Config = {
   threshold_tokens: 100000, snooze_tokens: 25000, max_attempts: 3, retry_seconds: 30,
-  python: '/usr/bin/python3', bench_dirs: [],
+  python: '/usr/bin/python3',
 }
 
 let ROOT = ''
-const benchRoot = ($: EngineInterface) => {
-  const root = $.plugin.root.replace(/\/+$/, '')
-  return root.endsWith(SELF) ? root.slice(0, -SELF.length) : root
+// The bench a folder belongs to: the nearest folder upwards with a note writer.
+async function benchOf($: EngineInterface, cwd: string) {
+  for (let dir = cwd.replace(/\/+$/, ''); dir; dir = dir.slice(0, dir.lastIndexOf('/'))) {
+    try {
+      await $.fs.read(`${dir}/${NOTE_WRITER}`, { length: 1 })
+      return dir
+    } catch { /* not a bench; try the parent */ }
+  }
+  return undefined
 }
-const autoNote = () => `${ROOT}/core/tools/auto-note`
-const inside = (cwd: string, dir: string) => cwd === dir || cwd.startsWith(`${dir.replace(/\/+$/, '')}/`)
 const IDLE: Trim = { phase: 'idle', tokens: 0, limit: DEFAULTS.threshold_tokens, attempt: 0 }
 
 const trim = atom({ plugin: 'context-trim', key: 'trim' } as const, IDLE)
@@ -117,7 +120,7 @@ async function writeNote($: EngineInterface) {
   for (let attempt = 1; attempt <= cfg.max_attempts; attempt++) {
     await update($, trim, (t): Trim => ({ ...t, phase: 'working', attempt }))
     try {
-      await $.process.run([cfg.python, `${autoNote()}/auto_note.py`, '--force', sid], {
+      await $.process.run([cfg.python, `${ROOT}/${NOTE_WRITER}`, '--force', sid], {
         cwd: ROOT,
         timeoutMs: 300000,
       })
@@ -175,14 +178,15 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    ROOT = benchRoot($)
+    const cwd = await $.session.cwd()
+    const bench = await benchOf($, cwd)
+    isBench = bench !== undefined
+    ROOT = bench ?? ''
     const load = async (path: string) => {
       try { return JSON.parse(await $.fs.read(path)) as Partial<Config> } catch { return {} }
     }
-    // Plugin defaults, then this bench's own config/context-trim.json.
-    cfg = { ...DEFAULTS, ...(await load(`${$.plugin.root}/config.json`)), ...(await load(`${ROOT}/config/context-trim.json`)) }
-    const cwd = await $.session.cwd()
-    isBench = [ROOT, ...cfg.bench_dirs].some(d => inside(cwd, d))
+    // Plugin defaults, then the session's bench's own config/context-trim.json.
+    cfg = { ...DEFAULTS, ...(await load(`${$.plugin.root}/config.json`)), ...(bench ? await load(`${bench}/config/context-trim.json`) : {}) }
     await update($, trim, (t): Trim => (t.phase === 'idle' ? { ...t, limit: cfg.threshold_tokens } : t))
     return result
   })
