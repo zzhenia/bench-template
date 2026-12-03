@@ -58,11 +58,11 @@ if [ -z "$CURRENT_PM" ]; then
   echo "✓ PM tool: $PM (change it in config/bench.env)"
 fi
 
-# Scheduled jobs (launchd, macOS only): nightly auto-push + bench update,
-# auto-note, python-repin, brew-check. Templates: core/tools/<name>/schedule.plist.
+# Scheduled jobs (launchd, macOS only): every core job, core/tools/<name>/schedule.plist.
+# Each bench update installs any core job added later.
 echo ""
 if [ "$(uname)" = "Darwin" ]; then
-  bash core/bin/install-schedules.sh auto-push auto-note python-repin brew-check
+  bash core/bin/install-schedules.sh --core
   [ -x "$HOME/.local/bin/claude" ] || echo "  Note: auto-note expects the claude CLI at ~/.local/bin/claude."
   command -v jq >/dev/null 2>&1 || echo "  Note: install jq (brew install jq) - the session hook needs it."
 else
