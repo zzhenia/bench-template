@@ -11,3 +11,6 @@ and every bench through the template.
 An app serves a module with two routes: `/core-ui/<module>/<file>` (`.js`,
 `.css`) and, for the terminal, `/term` and `/xterm/<file>`. How to add one:
 `core/skills/app-ui/SKILL.md`.
+- `overflow/` — a row of icon buttons that does not fit folds its last icons into a ⋯ menu
+  (icon + title; the entry clicks the hidden button). One `<script src="/core-ui/overflow/overflow.js">`
+  per page, nothing to call; icons never squash.
