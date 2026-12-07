@@ -285,7 +285,8 @@ function ecAttFill() { const b = EC.node; if (!b) return;
 const ecIsDoc = f => /\.(pdf|epub)$/i.test(f.name || '') || /^application\/(pdf|epub\+zip)$/.test(f.type);
 async function ecUpload(rest, f, type) {
   const r = await fetch(ecUrl(rest), { method: 'POST', body: f, headers: { 'Content-Type': type } });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail
+    || (r.status >= 502 ? `the app is restarting or unreachable (${r.status}); try again in a minute` : `error ${r.status}`));
   return (await r.json()).name;
 }
 async function ecAttachDocs(docs) {
