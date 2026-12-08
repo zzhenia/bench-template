@@ -160,7 +160,7 @@ async def _frame(r):
         n = struct.unpack(">H", await r.readexactly(2))[0]
     elif n == 127:
         n = struct.unpack(">Q", await r.readexactly(8))[0]
-    if n > 8_000_000:
+    if n > 40_000_000:  # a pasted retina screenshot, base64, fits
         raise ValueError("frame too large")
     mask = await r.readexactly(4) if b[1] & 0x80 else None
     data = await r.readexactly(n)
@@ -229,6 +229,29 @@ def search(q):
 def _q(p):
     """A path as typed into a shell: quoted only when it needs it."""
     return p if re.fullmatch(r"[A-Za-z0-9_@%+=:,./~-]+", p) else "'" + p.replace("'", "'\\''") + "'"
+
+
+PASTES = Path.home() / ".cache" / "bench-term" / "pastes"
+
+
+def _pasted(text, bracketed):
+    """Text as a terminal pastes it: bracketed when the program asked for it, so Claude Code attaches an image path."""
+    return (f"\x1b[200~{text}\x1b[201~" if bracketed else text).encode()
+
+
+def save_image(b64, ext):
+    """Write a pasted clipboard image to the Mac; keep the last 200."""
+    ext = ext if ext in ("png", "jpg", "jpeg", "gif", "webp") else "png"
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except (ValueError, TypeError):
+        return None
+    PASTES.mkdir(parents=True, exist_ok=True)
+    for old in sorted(PASTES.iterdir(), key=lambda f: f.stat().st_mtime)[:-199]:
+        old.unlink(missing_ok=True)
+    f = PASTES / f"paste-{time.strftime('%y%m%d-%H%M%S')}-{os.getpid() % 1000}{int(time.time() * 1000) % 1000:03d}.{ext}"
+    f.write_bytes(data)
+    return str(f)
 
 
 def resolve_drop(items):
@@ -324,8 +347,12 @@ async def handle(r, w):
                     elif "drop" in m and t.alive:  # files dragged onto the tab: type their paths, like Terminal and Cursor
                         paths = await asyncio.get_event_loop().run_in_executor(None, resolve_drop, list(m["drop"] or []))
                         if paths:
-                            t.write((" ".join(_q(x) for x in paths) + " ").encode())
+                            t.write(_pasted(" ".join(_q(x) for x in paths) + " ", m.get("bp")))
                         c.send(1, json.dumps({"dropped": len(paths), "asked": len(m["drop"] or [])}).encode())
+                    elif "image" in m and t.alive:  # an image pasted from the clipboard: saved on the Mac, its path pasted in
+                        path = save_image(m["image"], m.get("ext"))
+                        if path:
+                            t.write(_pasted(_q(path) + " ", m.get("bp")))
                 elif t.alive:
                     t.write(data)
     except (asyncio.IncompleteReadError, ConnectionError, ValueError, OSError):

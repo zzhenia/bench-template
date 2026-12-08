@@ -17,6 +17,12 @@ One terminal for every bench app. Every app that shows a terminal frames
   without Shift keeps the box's own meaning (attach).
 - Links open in the app's pane (`benchOpen` message to the parent), else a new
   browser tab. Light and dark follow the app.
+- Paste an image from the clipboard (Cmd+V): the helper saves it to
+  `~/.cache/bench-term/pastes/` (last 200 kept) and pastes its path, which
+  Claude Code attaches as an image. Dropped paths are pasted the same way.
+- Keys as in Cursor's terminal on a Mac: Shift+Enter new line, Cmd+←/→ line
+  start/end, Opt+←/→ word, Cmd+⌫ to line start, Opt+⌫ / Ctrl+⌫ word, Cmd+K
+  clear. Shift+arrows and the rest are xterm.js defaults, as in Cursor.
 - Keys typed while reconnecting are sent once it is back.
 
 ## Parts

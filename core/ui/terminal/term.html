@@ -44,7 +44,7 @@ addEventListener('message', e => { if (e.data && 'benchTheme' in e.data) paint()
 
 const enc = new TextEncoder(); let ws = null, info = null, tries = 0, gone = false;
 const msg = (html, retry) => { const m = document.getElementById('msg'); m.innerHTML = html + (retry ? '<button id="again">Try again</button>' : ''); m.classList.toggle('on', !!html); const b = document.getElementById('again'); if (b) b.onclick = () => { tries = 0; connect(); }; };
-const ctl = o => { if (ws && ws.readyState === 1) ws.send(new Uint8Array([0, ...enc.encode(JSON.stringify(o))])); };
+const ctl = o => { if (!ws || ws.readyState !== 1) return; const b = enc.encode(JSON.stringify(o)), a = new Uint8Array(b.length + 1); a.set(b, 1); ws.send(a); };
 function refit() { if (!document.getElementById('t').offsetWidth) return; try { fit.fit(); } catch (e) {} ctl({ resize: [term.cols, term.rows] }); }
 new ResizeObserver(() => { clearTimeout(refit.t); refit.t = setTimeout(refit, 60); }).observe(document.getElementById('t'));
 let pending = '';  // keys typed while the tab is reconnecting: sent once it is back, never dropped
@@ -88,8 +88,33 @@ addEventListener('drop', e => {
     return f && { name: f.name, size: f.size, mtime: f.lastModified, dir: !!(en && en.isDirectory) }; }).filter(Boolean);
   if (!items.length) return;
   if (!ws || ws.readyState !== 1) return toast('Not connected to the Mac');
-  ctl({ drop: items }); term.focus();
+  ctl({ drop: items, bp: term.modes.bracketedPasteMode }); term.focus();
 });
+
+/* Keys as in Cursor's terminal on a Mac (its default keybindings send these to the shell or Claude Code):
+   Shift+Enter new line, Cmd+←/→ line start/end, Opt+←/→ word, Cmd+⌫ delete to line start,
+   Opt+⌫ or Ctrl+⌫ delete word, Opt+fn⌫ delete next word, Cmd+fn⌫ delete to line end, Cmd+K clear. */
+const KEYS = { 'S-Enter': '\x1b\r', 'M-ArrowLeft': '\x01', 'M-ArrowRight': '\x05', 'A-ArrowLeft': '\x1bb', 'A-ArrowRight': '\x1bf',
+  'M-Backspace': '\x15', 'A-Backspace': '\x17', 'C-Backspace': '\x17', 'A-Delete': '\x1bd', 'M-Delete': '\x0b' };
+term.attachCustomKeyEventHandler(e => {
+  const id = (e.metaKey ? 'M-' : '') + (e.ctrlKey ? 'C-' : '') + (e.altKey ? 'A-' : '') + (e.shiftKey ? 'S-' : '') + e.key;
+  if (id === 'M-k') { if (e.type === 'keydown') term.clear(); return false; }
+  const seq = KEYS[id];
+  if (seq === undefined) return true;
+  if (e.type === 'keydown') { e.preventDefault(); if (ws && ws.readyState === 1) ws.send(enc.encode(seq)); }
+  return false;
+});
+
+/* Paste an image from the clipboard (Cmd+V): the helper saves it on the Mac and pastes its path, which Claude Code attaches. */
+document.addEventListener('paste', e => {
+  const img = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'));
+  if (!img) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!ws || ws.readyState !== 1) return toast('Not connected to the Mac');
+  const f = img.getAsFile(), r = new FileReader();
+  r.onload = () => { ctl({ image: String(r.result).split(',')[1], ext: f.type.split('/')[1], bp: term.modes.bracketedPasteMode }); toast('Image pasted'); term.focus(); };
+  r.readAsDataURL(f);
+}, true);
 </script>
 </body>
 </html>
