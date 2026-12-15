@@ -78,7 +78,14 @@ for f in send:
 # bench's commit subjects (they carry personal topics and ticket keys).
 msg = f"core: {', '.join(send[:4])}{' …' if len(send) > 4 else ''}"
 t = api("git/trees", {"base_tree": api(f"git/commits/{head}")["tree"]["sha"], "tree": tree})
-c = api("git/commits", {"message": msg, "tree": t["sha"], "parents": [head],
-                         "author": {"name": "The Bench", "email": "bench@users.noreply.github.com"}})
+c = api("git/commits", {"message": msg, "tree": t["sha"], "parents": [head]})  # author = the token's owner
+# Never set an author here: a made-up noreply address (bench@users.noreply.github.com)
+# credits the commit to whichever stranger owns that GitHub login. Refuse any
+# noreply author that is not the token's owner.
+login = subprocess.run(["gh", "api", "user", "-q", ".login"], capture_output=True, text=True).stdout.strip()
+email = c["author"]["email"].lower()
+if email.endswith("@users.noreply.github.com") and email.split("@")[0].split("+")[-1] != login.lower():
+    print(f"BLOCKED commit author {email} is not the GitHub account {login or '?'}; not sent")
+    sys.exit(0)
 api("git/refs/heads/main", {"sha": c["sha"], "force": False}, method="PATCH")
 print(f"PUBLISHED {' '.join(send)}")
